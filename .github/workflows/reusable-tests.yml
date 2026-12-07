@@ -11,6 +11,10 @@ on:
         required: false
         type: boolean
         default: true
+      keep-test-videos:
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -47,7 +51,8 @@ jobs:
 
       - name: Run integration tests
         if: ${{ inputs.run-integration }}
-        run: dotnet test Hls2TlgrUploader.IntegrationTests/Hls2TlgrUploader.IntegrationTests.csproj --configuration Release --no-build
+        run: dotnet test Hls2TlgrUploader.IntegrationTests/Hls2TlgrUploader.IntegrationTests.csproj --configuration Release --no-build --logger "console;verbosity=detailed"
         env:
+          KEEP_TEST_VIDEOS: ${{ inputs.keep-test-videos }}
           TELEGRAM__BOTTOKEN: ${{ secrets.TELEGRAM__BOTTOKEN }}
           TELEGRAM__DESTINATIONCHATID: ${{ secrets.TELEGRAM__DESTINATIONCHATID }}
