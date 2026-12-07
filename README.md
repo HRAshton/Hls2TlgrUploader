@@ -86,6 +86,30 @@ Available options:
   - TempVideoFilePattern (default: "video-{0}.mp4") - Pattern for temporary video files.
     {0} is replaced with a random GUID in format "D" (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxx).
   - FfmpegPath (default: "ffmpeg") - Path to ffmpeg executable
+  - EncodeHevc (default: false) - Re-encode video using libx265 (H.265/HEVC).
+  - HevcCrf (default: 20) - Quality target from 0 to 51; lower values preserve more detail.
+  - HevcPreset (default: "medium") - x265 speed/compression trade-off.
+
+### Optional HEVC compression
+
+```json
+{
+    "Processing": {
+        "EncodeHevc": true,
+        "HevcCrf": 20,
+        "HevcPreset": "medium"
+    }
+}
+```
+
+Both modes place the MP4 seek index at the beginning using `+faststart`.
+HEVC mode keeps the original resolution and frame rate, copies audio without re-encoding,
+uses 8-bit 4:2:0 video tagged `hvc1`, and forces an IDR frame approximately every two seconds.
+It requires an FFmpeg build with libx265. Source audio must be MP4-compatible (AAC is recommended).
+CRF 20 is a conservative starting point for SDR sources, not a guarantee of invisible loss or a smaller file.
+Compare representative episodes and test playback and seeking on target Telegram clients before enabling it in production.
+HEVC can be slower than stream copying; adjust the caller's processing timeout and concurrency as needed.
+Use a higher CRF for smaller files or a faster preset for lower CPU time; retain stream copy for HDR/10-bit sources or unsupported clients.
 
 ## Download concurrency <a name="download-concurrency"></a>
 
