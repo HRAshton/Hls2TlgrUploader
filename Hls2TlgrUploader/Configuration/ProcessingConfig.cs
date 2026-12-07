@@ -27,4 +27,19 @@ public sealed record ProcessingConfig
     /// Default value: ffmpeg.
     /// </summary>
     public string FfmpegPath { get; init; } = "ffmpeg";
+
+    /// <summary>
+    /// Gets a value indicating whether to encode video as HEVC instead of copying it.
+    /// </summary>
+    public bool EncodeHevc { get; init; }
+
+    /// <summary>
+    /// Gets the HEVC constant rate factor (0-51). Lower values preserve more detail.
+    /// </summary>
+    public int HevcCrf { get; init; } = 20;
+
+    /// <summary>
+    /// Gets the x265 encoding preset. Slower presets trade CPU time for compression efficiency.
+    /// </summary>
+    public string HevcPreset { get; init; } = "medium";
 }

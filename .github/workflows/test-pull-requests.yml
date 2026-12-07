@@ -5,6 +5,11 @@ permissions:
 
 on:
   workflow_dispatch:
+    inputs:
+      keep-test-videos:
+        description: Keep both Telegram test videos for manual playback checks
+        type: boolean
+        default: false
   pull_request:
     branches:
       - main
@@ -15,4 +20,5 @@ jobs:
     uses: ./.github/workflows/reusable-tests.yml
     with:
       run-integration: true
+      keep-test-videos: ${{ inputs.keep-test-videos == true || (github.event_name == 'pull_request' && contains(github.event.pull_request.body, '[keep-test-videos]')) }}
     secrets: inherit

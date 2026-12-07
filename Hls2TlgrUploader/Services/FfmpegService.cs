@@ -101,6 +101,15 @@ public partial class FfmpegService : IFfmpegService
 
         await _stdinStreamTask;
         await _ffmpegProcess!.WaitForExitAsync(cancellationToken);
+        if (_errorsTask is not null)
+        {
+            await _errorsTask;
+        }
+
+        if (_ffmpegProcess.ExitCode != 0)
+        {
+            throw new InvalidOperationException($"FFmpeg exited with code {_ffmpegProcess.ExitCode}.");
+        }
 
         var ffmpegStderrOutput = _ffmpegStderrOutputBuilder.ToString();
         GroupCollection resolution = _resolutionRegex.Matches(ffmpegStderrOutput).Last().Groups;
@@ -115,6 +124,60 @@ public partial class FfmpegService : IFfmpegService
             int.Parse(resolution[1].Value, CultureInfo.InvariantCulture),
             int.Parse(resolution[2].Value, CultureInfo.InvariantCulture),
             duration);
+    }
+
+    internal static ProcessStartInfo CreateStartInfo(ProcessingConfig config, string filePath)
+    {
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = config.FfmpegPath,
+            RedirectStandardInput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+
+        foreach (string argument in new[] { "-i", "pipe:0", "-f", "mp4" })
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
+        string[] codecArguments;
+        if (config.EncodeHevc)
+        {
+            if (config.HevcCrf is < 0 or > 51)
+            {
+                throw new ArgumentOutOfRangeException(nameof(config), "HEVC CRF must be between 0 and 51.");
+            }
+
+            ArgumentException.ThrowIfNullOrWhiteSpace(config.HevcPreset);
+            codecArguments =
+            [
+                "-c:v", "libx265",
+                "-preset", config.HevcPreset,
+                "-crf", config.HevcCrf.ToString(CultureInfo.InvariantCulture),
+                "-pix_fmt", "yuv420p",
+                "-tag:v", "hvc1",
+                "-force_key_frames", "expr:gte(t,n_forced*2)",
+                "-forced-idr", "1",
+                "-c:a", "copy",
+                "-c:s", "copy",
+            ];
+        }
+        else
+        {
+            codecArguments = ["-c", "copy"];
+        }
+
+        foreach (string argument in codecArguments)
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
+        startInfo.ArgumentList.Add("-movflags");
+        startInfo.ArgumentList.Add("+faststart");
+        startInfo.ArgumentList.Add(filePath);
+        return startInfo;
     }
 
     /// <inheritdoc cref="IDisposable" />
@@ -176,17 +239,7 @@ public partial class FfmpegService : IFfmpegService
 
     private Process RunFfmpeg(string filePath)
     {
-        var processStartInfo = new ProcessStartInfo
-        {
-            FileName = "ffmpeg",
-            Arguments = "-i pipe:0 -f mp4 -c copy " + filePath,
-            RedirectStandardInput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-
-        Process process = ProcessWrapper.Start(processStartInfo)
+        Process process = ProcessWrapper.Start(CreateStartInfo(_processingConfig, filePath))
                           ?? throw new InvalidOperationException("Failed to start ffmpeg process");
         return process;
     }
